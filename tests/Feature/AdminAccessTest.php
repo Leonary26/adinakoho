@@ -9,6 +9,7 @@ use App\Models\BlockedVisitor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AdminAccessTest extends TestCase
@@ -64,38 +65,66 @@ class AdminAccessTest extends TestCase
 
     public function test_admin_created_by_the_console_command_can_log_in_and_open_dashboard(): void
     {
+        $password = $this->testPassword();
         $this->artisan('adinakoho:admin')
             ->expectsQuestion('Administrator name', 'Admin Test')
             ->expectsQuestion('Administrator email', ' admin@adinakoho.com ')
-            ->expectsQuestion('Administrator password (12 characters minimum)', 'SecurePassword123!')
+            ->expectsQuestion('Administrator password (12 characters minimum)', $password)
             ->expectsOutputToContain('Administrator account created.')
             ->assertExitCode(0);
 
         $admin = User::where('email', 'admin@adinakoho.com')->firstOrFail();
         self::assertTrue($admin->is_admin);
-        self::assertTrue(Hash::check('SecurePassword123!', $admin->password));
-        $this->post(route('admin.login.store'), ['email' => '  ADMIN@ADINAKOHO.COM  ', 'password' => 'SecurePassword123!'])
+        self::assertTrue(Hash::check($password, $admin->password));
+        $this->post(route('admin.login.store'), ['email' => '  ADMIN@ADINAKOHO.COM  ', 'password' => $password])
             ->assertRedirect(route('admin.dashboard'));
         $this->get(route('admin.dashboard'))->assertOk()->assertSee('Tableau de bord');
     }
 
-    public function test_cli_password_reset_updates_only_the_registered_admin(): void
+    public function test_admin_creation_command_is_idempotent_and_does_not_change_existing_accounts(): void
     {
-        $admin = User::create(['name' => 'Admin', 'email' => 'admin@adinakoho.com', 'password' => 'OldPassword123!']);
+        $password = $this->testPassword();
+        $admin = User::create(['name' => 'Admin', 'email' => 'admin@adinakoho.com', 'password' => $password]);
         $admin->forceFill(['is_admin' => true])->save();
         DB::table('admin_registry')->where('id', 1)->update(['user_id' => $admin->id]);
 
-        $this->artisan('adinakoho:admin:password')
-            ->expectsQuestion('Administrator password (12 characters minimum)', 'NewSecurePassword123!')
-            ->expectsQuestion('Confirm administrator password', 'NewSecurePassword123!')
-            ->expectsOutputToContain('No account was created.')
+        $this->artisan('adinakoho:admin')
+            ->expectsQuestion('Administrator name', 'Admin Test')
+            ->expectsQuestion('Administrator email', 'admin@adinakoho.com')
+            ->expectsOutputToContain('already exists')
             ->assertExitCode(0);
 
         $admin->refresh();
-        self::assertTrue(Hash::check('NewSecurePassword123!', $admin->password));
-        $this->post(route('admin.login.store'), ['email' => 'admin@adinakoho.com', 'password' => 'NewSecurePassword123!'])
+        self::assertTrue(Hash::check($password, $admin->password));
+        $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_cli_password_reset_updates_only_the_registered_admin(): void
+    {
+        $oldPassword = $this->testPassword();
+        $newPassword = $this->testPassword();
+        $admin = User::create(['name' => 'Admin', 'email' => 'admin@adinakoho.com', 'password' => $oldPassword]);
+        $admin->forceFill(['is_admin' => true])->save();
+        DB::table('admin_registry')->where('id', 1)->update(['user_id' => $admin->id]);
+
+        $this->artisan('adinakoho:admin', ['--reset-password' => true])
+            ->expectsQuestion('Existing administrator email', 'admin@adinakoho.com')
+            ->expectsConfirmation('Reset the password for this existing administrator?', 'yes')
+            ->expectsQuestion('New administrator password (12 characters minimum)', $newPassword)
+            ->expectsQuestion('Confirm new administrator password', $newPassword)
+            ->expectsOutputToContain('existing administrator password was reset')
+            ->assertExitCode(0);
+
+        $admin->refresh();
+        self::assertTrue(Hash::check($newPassword, $admin->password));
+        $this->post(route('admin.login.store'), ['email' => 'admin@adinakoho.com', 'password' => $newPassword])
             ->assertRedirect(route('admin.dashboard'));
         $this->assertDatabaseCount('users', 1);
+    }
+
+    private function testPassword(): string
+    {
+        return 'aA9'.Str::random(24);
     }
 
     public function test_admin_can_block_and_unblock_a_comment_author(): void

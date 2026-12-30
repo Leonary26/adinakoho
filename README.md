@@ -149,7 +149,20 @@ Le dépôt contient un manifeste web et un service worker minimal. L’installat
 
 ```powershell
 php artisan adinakoho:admin
-php artisan adinakoho:admin:password
+php artisan adinakoho:admin --check
+php artisan adinakoho:admin --reset-password
 ```
 
-La première commande crée le compte initial seulement si aucun administrateur n’existe. La seconde réinitialise le mot de passe du compte administrateur déjà enregistré; elle ne crée pas de compte.
+Sans option, la commande cree le compte initial seulement si aucun compte correspondant ni administrateur n'existe. Un compte existant reste inchange; une adresse appartenant a un utilisateur non administrateur est refusee. `--check` affiche l'etat du schema et de la configuration sans afficher d'adresse ni de donnee d'authentification. `--reset-password` demande l'adresse, une confirmation explicite et le nouveau mot de passe deux fois. Never pass a password as a command-line argument.
+
+### Deployment authentication checks
+
+On EthioDeploy, set `AUTH_GUARD=web` and `AUTH_MODEL=App\Models\User` (or confirm these defaults), deploy the code, then clear/rebuild Laravel's configuration cache. In the production application terminal, run `php artisan adinakoho:admin --check`. It reports whether the required schema exists, whether the web guard/provider/model match, whether any administrator exists, and whether the registry points to one. It does not print an email or authentication data.
+
+If the schema is missing, back up the production database and apply the versioned migrations with `php artisan migrate --force`. This evolves the schema and preserves existing rows; review migration output and the deployment's current migration state first. Run `--check` again. Run `php artisan adinakoho:admin` only when no administrator exists. If an existing administrator needs a password change, use `php artisan adinakoho:admin --reset-password`; it asks for the exact admin email and an explicit confirmation. Never pass a password as a command-line argument.
+
+Do not upload a full local database dump to production. The two local events can later be moved through a reviewed, targeted export/import of event fields and required relations, with a production backup and slug collision checks. Prefer creating them through the production admin UI when practical; do not overwrite production events.
+
+### EthioDeploy temporary administrator setup
+
+Laravel's MySQL connection accepts EthioDeploy's `URL_DATABASE` value directly. The temporary web setup page is `/admin/setup`; it is unavailable unless production has `ADMIN_SETUP_TOKEN` set to a random secret of at least 32 characters. Use the page over HTTPS to explicitly create the first admin or reset the password of the exact existing admin. Remove `ADMIN_SETUP_TOKEN` from EthioDeploy immediately after success and refresh/redeploy the application configuration. The setup endpoint never runs migrations and refuses to create a duplicate administrator.

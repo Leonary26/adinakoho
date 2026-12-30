@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EventController as AdminEventController;
 use App\Http\Controllers\Admin\ModerationController;
 use App\Http\Controllers\Auth\AdminAuthController;
+use App\Http\Controllers\Auth\AdminSetupController;
 use App\Http\Controllers\PublicEventController;
 use App\Http\Controllers\PublicInteractionController;
 use App\Http\Controllers\LiveKitController;
@@ -23,13 +24,15 @@ Route::post('/live/{event:slug}/reactions', [PublicInteractionController::class,
 Route::get('/replays', [PublicEventController::class, 'replays'])->name('replays.index');
 
 
-Route::middleware('guest')->group(function () {
+Route::middleware('guest:web')->group(function () {
     Route::get('/admin/connexion', [AdminAuthController::class, 'create'])->name('admin.login');
     Route::post('/admin/connexion', [AdminAuthController::class, 'store'])->middleware('throttle:admin-login')->name('admin.login.store');
 });
-Route::post('/admin/deconnexion', [AdminAuthController::class, 'destroy'])->middleware('auth')->name('admin.logout');
+Route::get('/admin/setup', [AdminSetupController::class, 'create'])->name('admin.setup');
+Route::post('/admin/setup', [AdminSetupController::class, 'store'])->middleware('throttle:3,1')->name('admin.setup.store');
+Route::post('/admin/deconnexion', [AdminAuthController::class, 'destroy'])->middleware('auth:web')->name('admin.logout');
 
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(function () {
+Route::prefix('admin')->name('admin.')->middleware(['auth:web', 'admin'])->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::get('/moderation', [ModerationController::class, 'index'])->name('moderation.index');
     Route::delete('/blocked-visitors/{blockedVisitor}', [ModerationController::class, 'destroy'])->name('moderation.destroy');

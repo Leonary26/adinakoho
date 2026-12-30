@@ -24,12 +24,12 @@ class AdminAuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        if (! Auth::guard('web')->attempt($credentials, $request->boolean('remember'))) {
             throw ValidationException::withMessages(['email' => 'Ces identifiants sont incorrects.']);
         }
 
         if (! $request->user()->is_admin) {
-            Auth::logout();
+            Auth::guard('web')->logout();
             throw ValidationException::withMessages(['email' => 'Ce compte n’a pas accès à l’administration.']);
         }
 
@@ -40,7 +40,7 @@ class AdminAuthController extends Controller
 
     public function destroy(Request $request): RedirectResponse
     {
-        Auth::logout();
+        Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
