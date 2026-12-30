@@ -28,7 +28,6 @@ Route::middleware('guest:web')->group(function () {
     Route::get('/admin/connexion', [AdminAuthController::class, 'create'])->name('admin.login');
     Route::post('/admin/connexion', [AdminAuthController::class, 'store'])->middleware('throttle:admin-login')->name('admin.login.store');
 });
-Route::get('/admin/setup', [AdminSetupController::class, 'create'])->name('admin.setup');
 Route::post('/admin/setup', [AdminSetupController::class, 'store'])->middleware('throttle:3,1')->name('admin.setup.store');
 Route::post('/admin/deconnexion', [AdminAuthController::class, 'destroy'])->middleware('auth:web')->name('admin.logout');
 

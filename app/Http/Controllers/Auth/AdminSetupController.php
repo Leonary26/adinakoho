@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -16,16 +15,6 @@ use Throwable;
 
 class AdminSetupController extends Controller
 {
-    public function create(): Response
-    {
-        if (! $this->setupEnabled()) {
-            abort(404);
-        }
-
-        return response()->view('auth.admin-setup')
-            ->header('Cache-Control', 'no-store, private');
-    }
-
     public function store(Request $request): JsonResponse
     {
         if (! $this->setupEnabled()) {

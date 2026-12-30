@@ -3,10 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Http\Controllers\Auth\AdminSetupController;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -27,22 +27,20 @@ class AdminSetupTest extends TestCase
     {
         config(['app.admin_setup_token' => '']);
 
-        $this->get(route('admin.setup'))->assertNotFound();
+        $this->postJson('/admin/setup', [])->assertNotFound();
         $this->postJson(route('admin.setup.store'), [])->assertNotFound();
         $this->assertDatabaseCount('users', 0);
     }
 
-    public function test_setup_page_is_available_when_token_is_configured_even_without_production_env_name(): void
+    public function test_setup_endpoint_is_post_only_and_rate_limited(): void
     {
-        self::assertSame(
-            AdminSetupController::class.'@create',
-            Route::getRoutes()->getByName('admin.setup')?->getActionName(),
-        );
+        $route = Route::getRoutes()->getByName('admin.setup.store');
 
-        $this->get('/admin/setup')
-            ->assertOk()
-            ->assertSee('Configuration temporaire de l’administration')
-            ->assertSee('Secret temporaire');
+        self::assertNotNull($route);
+        self::assertSame(['POST'], $route->methods());
+        self::assertSame(\App\Http\Controllers\Auth\AdminSetupController::class.'@store', $route->getActionName());
+        self::assertContains('throttle:3,1', $route->gatherMiddleware());
+        $this->get('/admin/setup')->assertMethodNotAllowed();
     }
 
     public function test_wrong_setup_secret_cannot_change_data(): void
@@ -51,6 +49,18 @@ class AdminSetupTest extends TestCase
             'action' => 'create', 'name' => 'Admin', 'email' => 'admin@example.test',
             'password' => $this->testPassword(), 'password_confirmation' => $this->testPassword(),
         ], ['X-Admin-Setup-Token' => 'incorrect'])->assertForbidden();
+
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_missing_schema_is_rejected_before_any_account_is_created(): void
+    {
+        Schema::drop('admin_registry');
+
+        $this->postJson(route('admin.setup.store'), [
+            'action' => 'create', 'name' => 'Admin', 'email' => 'admin@example.test',
+            'password' => $this->testPassword(), 'password_confirmation' => $this->testPassword(),
+        ], $this->setupHeaders())->assertStatus(503);
 
         $this->assertDatabaseCount('users', 0);
     }
