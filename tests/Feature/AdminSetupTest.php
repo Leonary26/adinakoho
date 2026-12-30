@@ -30,6 +30,21 @@ class AdminSetupTest extends TestCase
         $this->assertDatabaseCount('users', 0);
     }
 
+    public function test_setup_page_is_available_when_production_token_is_configured(): void
+    {
+        $this->get('/admin/setup')
+            ->assertOk()
+            ->assertSee('Configuration temporaire de l’administration')
+            ->assertSee('Secret temporaire');
+    }
+
+    public function test_setup_page_accepts_the_prod_environment_alias(): void
+    {
+        config(['app.env' => 'prod']);
+
+        $this->get('/admin/setup')->assertOk();
+    }
+
     public function test_wrong_setup_secret_cannot_change_data(): void
     {
         $this->postJson(route('admin.setup.store'), [

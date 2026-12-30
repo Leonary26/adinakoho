@@ -147,8 +147,9 @@ class AdminSetupController extends Controller
     private function setupEnabled(): bool
     {
         $token = (string) config('app.admin_setup_token', '');
+        $environment = strtolower((string) config('app.env', ''));
 
-        return config('app.env') === 'production' && strlen($token) >= 32;
+        return in_array($environment, ['production', 'prod'], true) && strlen($token) >= 32;
     }
 
     private function reply(array $body, int $status): JsonResponse
