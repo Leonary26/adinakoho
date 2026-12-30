@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Http\Controllers\Auth\AdminSetupController;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -18,7 +20,7 @@ class AdminSetupTest extends TestCase
     {
         parent::setUp();
         $this->setupToken = str_repeat('x', 48);
-        config(['app.env' => 'production', 'app.admin_setup_token' => $this->setupToken]);
+        config(['app.env' => 'testing', 'app.admin_setup_token' => $this->setupToken]);
     }
 
     public function test_setup_endpoint_is_unavailable_without_a_temporary_secret(): void
@@ -30,19 +32,17 @@ class AdminSetupTest extends TestCase
         $this->assertDatabaseCount('users', 0);
     }
 
-    public function test_setup_page_is_available_when_production_token_is_configured(): void
+    public function test_setup_page_is_available_when_token_is_configured_even_without_production_env_name(): void
     {
+        self::assertSame(
+            AdminSetupController::class.'@create',
+            Route::getRoutes()->getByName('admin.setup')?->getActionName(),
+        );
+
         $this->get('/admin/setup')
             ->assertOk()
             ->assertSee('Configuration temporaire de l’administration')
             ->assertSee('Secret temporaire');
-    }
-
-    public function test_setup_page_accepts_the_prod_environment_alias(): void
-    {
-        config(['app.env' => 'prod']);
-
-        $this->get('/admin/setup')->assertOk();
     }
 
     public function test_wrong_setup_secret_cannot_change_data(): void
